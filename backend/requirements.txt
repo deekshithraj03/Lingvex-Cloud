@@ -1,0 +1,4 @@
+Flask>=3.0,<4
+flask-cors>=4,<7
+google-genai>=1,<2
+gunicorn>=22,<26

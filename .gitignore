@@ -1,0 +1,25 @@
+# Secrets and private configuration
+.env
+.env.*
+!.env.example
+*credentials*
+*service-account*.json
+*.pem
+*.key
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local logs
+*.log
