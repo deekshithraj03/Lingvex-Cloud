@@ -1560,34 +1560,6 @@ function updateVoices() {
 
   select.replaceChildren();
 
-  /* Natural Telugu speech */
-  if (code === "te") {
-    select.add(
-      new Option(
-        "Online neural Telugu — Shruti (female)",
-        "neural-shruti"
-      )
-    );
-
-    select.add(
-      new Option(
-        "Online neural Telugu — Mohan (male)",
-        "neural-mohan"
-      )
-    );
-
-    if (previous === "neural-mohan") {
-      select.value = previous;
-    }
-
-    select.disabled = false;
-
-    $("voiceHint").className = "voice-hint";
-    $("voiceHint").textContent =
-      "Natural Telugu speech uses the neural voice server on port 5001 and requires internet.";
-
-    return;
-  }
 
   /* Other language voices */
   if (!("speechSynthesis" in window)) {
@@ -1634,7 +1606,7 @@ function updateVoices() {
       "voice-hint warn";
 
     $("voiceHint").textContent =
-      "No matching browser voice. Neural voice support is currently configured for Telugu only.";
+      "No matching browser voice is installed. Cloud speech support is not yet configured.";
 
     return;
   }
@@ -1797,10 +1769,6 @@ function speak() {
 
   const code = selectedVoiceLanguage();
 
-  if (code === "te") {
-    speakNeural();
-    return;
-  }
 
   if (!("speechSynthesis" in window)) {
     msg(
