@@ -194,6 +194,61 @@ Text to classify:
     return code if code in LANGUAGES else "unknown"
 
 
+
+# Check that non-Latin translations use the requested script.
+TARGET_SCRIPTS = {
+    "ar": [(0x0600, 0x06FF), (0x0750, 0x077F),
+           (0x08A0, 0x08FF), (0xFB50, 0xFDFF),
+           (0xFE70, 0xFEFF)],
+    "bn": [(0x0980, 0x09FF)],
+    "hi": [(0x0900, 0x097F)],
+    "mr": [(0x0900, 0x097F)],
+    "kn": [(0x0C80, 0x0CFF)],
+    "ml": [(0x0D00, 0x0D7F)],
+    "ta": [(0x0B80, 0x0BFF)],
+    "te": [(0x0C00, 0x0C7F)],
+    "ko": [(0xAC00, 0xD7AF), (0x1100, 0x11FF),
+           (0x3130, 0x318F)],
+    "ja": [(0x3040, 0x30FF), (0x3400, 0x9FFF)],
+    "zh": [(0x3400, 0x9FFF)],
+}
+
+FOREIGN_SCRIPT_BLOCKS = [
+    (0x0600, 0x06FF), (0x0750, 0x077F),
+    (0x08A0, 0x08FF), (0x0900, 0x0D7F),
+    (0x3040, 0x30FF), (0x3400, 0x9FFF),
+    (0xAC00, 0xD7AF),
+]
+
+
+def target_script_valid(text, target):
+    expected_ranges = TARGET_SCRIPTS.get(target)
+
+    if not expected_ranges:
+        return True
+
+    letters = [c for c in text if c.isalpha()]
+    if not letters:
+        return True
+
+    def in_ranges(char, ranges):
+        return any(a <= ord(char) <= b for a, b in ranges)
+
+    native = sum(in_ranges(c, expected_ranges) for c in letters)
+
+    foreign = sum(
+        in_ranges(c, FOREIGN_SCRIPT_BLOCKS)
+        and not in_ranges(c, expected_ranges)
+        for c in letters
+    )
+
+    # Catch obvious wrong-script and mixed-script output.
+    return (
+        native / len(letters) >= 0.60
+        and foreign / len(letters) <= 0.10
+    )
+
+
 def translate_with_gemini(text, source, target):
     prompt = f"""
 You are Lingvex, an accurate multilingual translation
@@ -229,7 +284,37 @@ Text to translate:
 {json.dumps(text, ensure_ascii=False)}
 """
 
-    data = generate_json(prompt)
+    data = None
+
+    for attempt in range(3):
+        current_prompt = prompt
+
+        if attempt:
+            current_prompt += (
+                "\\nCORRECTION REQUIRED: Your previous answer "
+                "used an incorrect writing system. "
+                f"Translate strictly into {LANGUAGES[target]} "
+                f"({target}) using its native script. "
+                "Do not mix in Hindi or other languages. "
+                "Return JSON containing translated_text, "
+                "transliteration, and english_meaning."
+            )
+
+        data = generate_json(current_prompt)
+
+        candidate = str(
+            data.get("translated_text") or ""
+        ).strip()
+
+        if candidate and target_script_valid(candidate, target):
+            break
+
+        if attempt == 2:
+            raise ValueError(
+                "Translation failed target-language script validation."
+            )
+
+
 
     translated = str(
         data.get("translated_text") or ""

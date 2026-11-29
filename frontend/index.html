@@ -1560,6 +1560,12 @@ function updateVoices() {
 
   select.replaceChildren();
 
+  // Approved Intel Arc GPU voice (English only).
+  if (code === "en") {
+    select.add(
+      new Option("Lingvex Local GPU Reference Voice (English)", "gpu-reference")
+    );
+  }
 
   /* Other language voices */
   if (!("speechSynthesis" in window)) {
@@ -1570,7 +1576,7 @@ function updateVoices() {
       )
     );
 
-    select.disabled = true;
+    select.disabled = code !== "en";
 
     $("voiceHint").className =
       "voice-hint warn";
@@ -1600,7 +1606,7 @@ function updateVoices() {
       )
     );
 
-    select.disabled = true;
+    select.disabled = code !== "en";
 
     $("voiceHint").className =
       "voice-hint warn";
@@ -1632,14 +1638,25 @@ function updateVoices() {
 
   $("voiceHint").className = "voice-hint";
   $("voiceHint").textContent =
-    "Choose a matching voice and adjust speaking speed.";
+    code === "en"
+      ? "Local GPU voice requires the server on port 5001. The speed slider adjusts audio playback."
+      : "Choose a matching browser voice and adjust speaking speed.";
 }
 
 /* ====================================
    NEURAL TELUGU VOICE
 ==================================== */
 
+let neuralGenerating = false;
+
 async function speakNeural() {
+  if (neuralGenerating) {
+    return;
+  }
+
+  neuralGenerating = true;
+  $("listen").disabled = true;
+
   stopAudio();
 
   const selectedVoice =
@@ -1656,7 +1673,7 @@ async function speakNeural() {
   $("stop").disabled = false;
 
   msg(
-    "Generating Telugu neural speech...",
+    "Generating Lingvex neural speech...",
     "loading"
   );
 
@@ -1670,10 +1687,7 @@ async function speakNeural() {
         },
         body: JSON.stringify({
           text: speechText,
-          voice:
-            selectedVoice === "neural-mohan"
-              ? "mohan"
-              : "shruti",
+          voice: "reference",
           speed: Number($("speed").value)
         }),
         signal: requestController.signal
@@ -1708,10 +1722,14 @@ async function speakNeural() {
 
     neuralAudio = audio;
 
+    // Apply speed during playback, without changing GPU inference.
+    audio.playbackRate = Number($("speed").value);
+    audio.preservesPitch = true;
+
     audio.onended = () => {
       if (neuralAudio === audio) {
         stopAudio();
-        msg("Telugu voice playback complete.");
+        msg("Lingvex voice playback complete.");
       }
     };
 
@@ -1728,7 +1746,7 @@ async function speakNeural() {
     await audio.play();
 
     if (requestController === neuralController) {
-      msg("Playing natural Telugu speech.");
+      msg("Playing Lingvex neural speech.");
     }
 
   } catch (error) {
@@ -1744,10 +1762,13 @@ async function speakNeural() {
     msg(
       error instanceof TypeError
         ? "Voice server not reachable. Check port 5001."
-        : "Telugu speech unavailable: " +
+        : "Neural speech unavailable: " +
           error.message,
       "error"
     );
+  } finally {
+    neuralGenerating = false;
+    $("listen").disabled = false;
   }
 }
 
@@ -1769,6 +1790,13 @@ function speak() {
 
   const code = selectedVoiceLanguage();
 
+  if (
+    code === "en" &&
+    $("voiceSelect").value === "gpu-reference"
+  ) {
+    speakNeural();
+    return;
+  }
 
   if (!("speechSynthesis" in window)) {
     msg(
