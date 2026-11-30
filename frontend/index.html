@@ -1553,19 +1553,14 @@ function rankVoice(voice, code) {
   );
 }
 
+let fastVoiceInitialized = false;
+
 function updateVoices() {
   const code = selectedVoiceLanguage();
   const select = $("voiceSelect");
   const previous = select.value;
 
   select.replaceChildren();
-
-  // Approved Intel Arc GPU voice (English only).
-  if (code === "en") {
-    select.add(
-      new Option("Lingvex Local GPU Reference Voice (English)", "gpu-reference")
-    );
-  }
 
   /* Other language voices */
   if (!("speechSynthesis" in window)) {
@@ -1576,7 +1571,7 @@ function updateVoices() {
       )
     );
 
-    select.disabled = code !== "en";
+    select.disabled = true;
 
     $("voiceHint").className =
       "voice-hint warn";
@@ -1606,7 +1601,7 @@ function updateVoices() {
       )
     );
 
-    select.disabled = code !== "en";
+    select.disabled = true;
 
     $("voiceHint").className =
       "voice-hint warn";
@@ -1632,6 +1627,13 @@ function updateVoices() {
     )
   ) {
     select.value = previous;
+  }
+
+  // Select a fast browser voice on first successful voice load.
+  // Users can still manually choose the GPU reference voice.
+  if (!fastVoiceInitialized && matches.length) {
+    select.value = String(voices.indexOf(matches[0]));
+    fastVoiceInitialized = true;
   }
 
   select.disabled = false;
